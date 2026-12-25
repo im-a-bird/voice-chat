@@ -38,6 +38,7 @@ public class VoiceMenu extends Screen {
     private int page;
     private List<String> shownPeers = List.of(), shownGroup = List.of();
     private boolean shownPunished;
+    private String groupError = "";
 
     public VoiceMenu(VoiceChat m, VoiceLogic logic) {
         super(Component.literal("Voice Chat"));
@@ -81,7 +82,7 @@ public class VoiceMenu extends Screen {
         List<String> words = logic.rules();
         y = para(y, "It's anarchy, so swearing is fine. Saying any of these gets you muted for everyone (30 minutes, then a day):", WHITE);
         y = para(y + 2, words.isEmpty() ? "(the list loads when you connect to 6b6t)" : String.join(", ", words), YELLOW);
-        y = para(y + 6, "Creepy stuff (asking someone's age, if they're alone, for pictures, to add you on Snapchat or Discord...) is reported to _abird_. The worst gets a 24-hour mute.", WHITE);
+        y = para(y + 6, "Creepy stuff (asking someone's age, if they're alone, for pictures, to add you on Snapchat or Discord...) is reported to our mod team. The worst gets a 24-hour mute.", WHITE);
         y = para(y + 6, "Someone making you uncomfortable? Go to Players: Block them (you stop hearing each other) and Report them.", WHITE);
         y = para(y + 6, "Muted unfairly? An Appeal button shows at the top of this menu.", GREY);
         if (!logic.cfgFlag("rules-closed")) {
@@ -124,19 +125,31 @@ public class VoiceMenu extends Screen {
     }
 
     private int group(int y) {
-        y = para(y, "Everyone in the same group hears each other at any distance, anywhere on the map.", WHITE) + 6;
+        y = para(y, "Everyone in the same group hears each other at any distance, anywhere on the map. Add a password so only your friends can join.", WHITE) + 6;
         String g = logic.group();
         if (g.isEmpty()) {
             text(left, y, "You're not in a group.", GREY);
             y += 14;
-            EditBox name = addRenderableWidget(new EditBox(font, left, y, w - 86, 20, Component.literal("Group name")));
+            int boxW = (w - 86 - 6) / 2;
+            EditBox name = addRenderableWidget(new EditBox(font, left, y, boxW, 20, Component.literal("Group name")));
             name.setMaxLength(32);
-            name.setHint(Component.literal("group name (letters, numbers, _ -)"));
-            button("Join", left + w - 80, y, 80, () -> { if (!name.getValue().isBlank()) { logic.command("group " + name.getValue()); rebuildWidgets(); } });
-            return y + 24;
+            name.setHint(Component.literal("group name"));
+            EditBox pass = addRenderableWidget(new EditBox(font, left + boxW + 6, y, boxW, 20, Component.literal("Password")));
+            pass.setMaxLength(64);
+            pass.setHint(Component.literal("password (optional)"));
+            button("Join", left + w - 80, y, 80, () -> {
+                if (name.getValue().isBlank()) return;
+                String err = logic.joinGroup(name.getValue().trim(), pass.getValue());
+                if (err != null) groupError = err;
+                else groupError = "";
+                rebuildWidgets();
+            });
+            y += 24;
+            if (!groupError.isEmpty()) { text(left, y, groupError, RED); y += 12; }
+            return para(y, "Same name and same password = same group. Without a password, anyone who guesses the name can join.", GREY);
         }
-        text(left, y + 6, "In group: " + g, GREEN);
-        button("Leave", left + w - 80, y, 80, () -> { logic.command("group leave"); rebuildWidgets(); });
+        text(left, y + 6, "In group: " + g + (logic.groupHasPassword() ? " (password)" : " (no password)"), GREEN);
+        button("Leave", left + w - 80, y, 80, () -> { logic.joinGroup("", ""); rebuildWidgets(); });
         y += 26;
         shownGroup = logic.groupMembers();
         return para(y, shownGroup.isEmpty() ? "Nobody else from it is online." : "Online in it: " + String.join(", ", shownGroup), WHITE);
@@ -281,7 +294,7 @@ public class VoiceMenu extends Screen {
     static class ReportScreen extends AskScreen {
         final String who;
         ReportScreen(VoiceMenu back, VoiceLogic logic, String who) {
-            super("Report " + who, "What did " + who + " do? _abird_ gets their voice from the 5 minutes before and the 15 minutes after, with a transcript. Nobody is told who reported.", back, logic);
+            super("Report " + who, "What did " + who + " do? Our mod team gets their voice from the 5 minutes before and the 15 minutes after, with a transcript. Nobody is told who reported.", back, logic);
             this.who = who;
         }
         @Override void send(String text) { String err = logic.report(who, text); if (err != null) result = err; else Compat.setScreen(back); }
@@ -289,7 +302,7 @@ public class VoiceMenu extends Screen {
 
     static class AppealScreen extends AskScreen {
         AppealScreen(VoiceMenu back, VoiceLogic logic) {
-            super("Appeal", "Why was the mute or ban unfair? _abird_ sees this with what was heard, and can lift it. One appeal per 30 minutes.", back, logic);
+            super("Appeal", "Why was the mute or ban unfair? Our mod team sees this with what was heard, and can lift it. One appeal per 30 minutes.", back, logic);
         }
         @Override void send(String text) { result = "Sending..."; logic.appeal(text, r -> result = r); }
     }

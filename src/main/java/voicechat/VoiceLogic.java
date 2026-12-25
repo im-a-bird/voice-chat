@@ -221,7 +221,7 @@ public class VoiceLogic implements VoiceRunner {
                 }
                 else if (t.contains("\"reported\"")) {
                     var me = java.util.regex.Pattern.compile("\"error\"\\s*:\\s*\"([^\"]*)\"").matcher(t);
-                    mc.execute(() -> { if (me.find()) m.error("Report not sent: " + me.group(1)); else m.info("Report sent. BirdBot's owner gets their voice from before and after, with a transcript."); });
+                    mc.execute(() -> { if (me.find()) m.error("Report not sent: " + me.group(1)); else m.info("Report sent. Our mod team gets their voice from before and after, with a transcript."); });
                 }
                 else if (t.contains("\"kicked\"")) {
                     var mw = java.util.regex.Pattern.compile("\"why\"\\s*:\\s*\"([^\"]*)\"").matcher(t);
@@ -313,7 +313,7 @@ public class VoiceLogic implements VoiceRunner {
         }
         if (ws == null && !connecting && System.currentTimeMillis() >= retryAt) connect(room);
 
-        if (ticks % 100 == 0 && ws != null) { sendText("{\"t\":\"group\",\"g\":\"" + cfg("group", "") + "\"}"); sendBlocks(); }
+        if (ticks % 100 == 0 && ws != null) { sendText("{\"t\":\"group\",\"g\":\"" + groupId() + "\"}"); sendBlocks(); }
         if (++ticks % 10 == 0 && ws != null) {
             // No coordinates leave your game: only the names of players you have loaded within 96 blocks.
             // The relay passes voice between two players only if one of them has the other loaded and close.
@@ -398,13 +398,14 @@ public class VoiceLogic implements VoiceRunner {
         switch (c) {
             case "help": return String.join("\n",
                 "V - open the Voice Chat menu   .voice - status   .voice on / off   .voice reload",
-                ".voice group <name> - talk to everyone in that group at any distance   .voice group leave",
+                ".voice group <name> [password] - talk to everyone in that group at any distance   .voice group leave",
                 ".voice vol <player> <0-300> - that player's volume in %   .voice mute / unmute <player>",
                 ".voice gate <0-1 | off> - cut your mic below that level (try 0.2 in a noisy room)",
                 ".voice agc on / off - even out how loud you are (on by default)",
-                ".voice report <player> <reason> - saves their voice from before and after for _abird_ to check",
+                ".voice report <player> <reason> - saves their voice from before and after for our mod team to check",
                 ".voice block / unblock <player> - neither of you hears the other   .voice rules - the blocked words",
                 ".voice tutorial - how to block or report someone   .voice appeal <why> - if you were muted or banned",
+                "Mod team: .voice ban <player> [hours]   .voice unban / kick / pardon <player>   Owner: .voice mod add / remove <player>",
                 ".voice url <address> | .voice url auto");
             case "appeal": {
                 if (!punished()) return "You're not muted or banned in voice chat.";
@@ -415,13 +416,19 @@ public class VoiceLogic implements VoiceRunner {
             case "pardon": {
                 if (a.length < 2) return "Usage: .voice pardon <player> - lift their voice mute and ban (owner only)";
                 sendText("{\"t\":\"pardon\",\"name\":\"" + a[1].replaceAll("[^A-Za-z0-9_.]", "") + "\"}");
-                return "Asked the relay to pardon " + a[1] + " (only works for _abird_).";
+                return "Asked the relay to pardon " + a[1] + " (mod team only).";
+            }
+            case "mod": {
+                if (a.length < 3 || !(a[1].equalsIgnoreCase("add") || a[1].equalsIgnoreCase("remove")))
+                    return "Usage: .voice mod add <player> / .voice mod remove <player>  (owner only). Mods can ban, kick and pardon, and get report and appeal whispers from BirdBot.";
+                sendText("{\"t\":\"mod\",\"op\":\"" + a[1].toLowerCase(Locale.ROOT) + "\",\"name\":\"" + a[2].replaceAll("[^A-Za-z0-9_.]", "") + "\"}");
+                return "Asked the relay to " + a[1].toLowerCase(Locale.ROOT) + " " + a[2] + " (owner only).";
             }
             case "tutorial": case "how":
                 return String.join("\n", TUTORIAL);
             case "rules":
                 return rules.isEmpty() ? "No word list from the relay yet." : "Not allowed in voice chat (you get muted): " + String.join(", ", rules)
-                    + ". Creepy stuff (asking kids' age, if they're alone, for pics, to move to Snapchat...) is reported to _abird_.";
+                    + ". Creepy stuff (asking kids' age, if they're alone, for pics, to move to Snapchat...) is reported to our mod team.";
             case "report": {
                 if (a.length < 2) return "Usage: .voice report <player> <reason>";
                 String why = a.length > 2 ? String.join(" ", Arrays.copyOfRange(a, 2, a.length)) : "";
@@ -437,15 +444,16 @@ public class VoiceLogic implements VoiceRunner {
                 String hours = c.equals("ban") && a.length > 2 ? a[2].replaceAll("[^0-9.]", "") : "0";
                 if (hours.isEmpty()) hours = "0";
                 sendText("{\"t\":\"" + c + "\",\"name\":\"" + a[1].replaceAll("[^A-Za-z0-9_.]", "") + "\",\"hours\":" + hours + "}");
-                return "Asked the relay to " + c + " " + a[1] + " (only works for _abird_).";
+                return "Asked the relay to " + c + " " + a[1] + " (mod team only).";
             }
-            case "group":
-                if (a.length < 2) return cfg("group", "").isEmpty() ? "You're not in a group. .voice group <name> to join one." : "Group: " + cfg("group", "") + ". .voice group leave to leave.";
-                if (a[1].equalsIgnoreCase("leave") || a[1].equalsIgnoreCase("off")) { cfgSet("group", null); sendText("{\"t\":\"group\",\"g\":\"\"}"); return "Left your group."; }
-                String g = a[1].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "");
-                if (g.isEmpty() || g.length() > 32) return "Group names: letters, numbers, _ and -, up to 32.";
-                cfgSet("group", g); sendText("{\"t\":\"group\",\"g\":\"" + g + "\"}");
-                return "Joined group " + g + ": everyone in it hears you at any distance (and you them).";
+            case "group": {
+                if (a.length < 2) return group().isEmpty() ? "You're not in a group. .voice group <name> [password] to join one." : "Group: " + group() + (groupHasPassword() ? " (with a password)" : "") + ". .voice group leave to leave.";
+                if (a[1].equalsIgnoreCase("leave") || a[1].equalsIgnoreCase("off")) { joinGroup("", ""); return "Left your group."; }
+                String err = joinGroup(a[1], a.length > 2 ? a[2] : "");
+                if (err != null) return err;
+                return "Joined group " + group() + (groupHasPassword() ? " with a password" : "") + ": everyone in it hears you at any distance (and you them)."
+                    + (groupHasPassword() ? " Only people with the same name AND password can join." : " Anyone who types the same name can join; add a password to keep it private.");
+            }
             case "vol":
                 if (a.length < 3) return "Usage: .voice vol <player> <0-300>";
                 try {
@@ -535,7 +543,7 @@ public class VoiceLogic implements VoiceRunner {
         "3. Press Block: you stop hearing them AND they stop hearing you, right away. It stays until you press Unblock.",
         "   (Mute only stops you hearing them; they still hear you.)",
         "4. Press Report, say what happened, and press Send.",
-        "   _abird_ gets their voice from the 5 minutes before and the 15 minutes after, written out, and can ban them.",
+        "   Our mod team gets their voice from the 5 minutes before and the 15 minutes after, written out, and can ban them.",
         "   Nobody else is told who reported. False reports waste everyone's time.",
         "No menu? Type .voice block <name> or .voice report <name> <what happened> in chat.",
         "If someone asks your age, where you live, for pics, or to move to Snapchat/Discord DMs: don't answer, block, report.",
@@ -549,7 +557,7 @@ public class VoiceLogic implements VoiceRunner {
         String name = mc.player != null ? mc.player.getGameProfile().name() : null;
         if (base == null || name == null) { done.accept("Not connected to the relay yet."); return; }
         String token = cfg("token." + name.toLowerCase(Locale.ROOT), "");
-        if (token.isEmpty()) { done.accept("Your name isn't proven yet, so an appeal can't be sent. Ask _abird_ on Discord."); return; }
+        if (token.isEmpty()) { done.accept("Your name isn't proven yet, so an appeal can't be sent. Ask our mod team on Discord."); return; }
         String body = "name=" + URLEncoder.encode(name, StandardCharsets.UTF_8) + "&token=" + URLEncoder.encode(token, StandardCharsets.UTF_8)
             + "&why=" + URLEncoder.encode(why.length() > 500 ? why.substring(0, 500) : why, StandardCharsets.UTF_8);
         var req = java.net.http.HttpRequest.newBuilder(URI.create(base.replaceFirst("^ws", "http") + "/appeal")).timeout(Duration.ofSeconds(10))
@@ -599,6 +607,29 @@ public class VoiceLogic implements VoiceRunner {
     public float micLevel() { return audio.micLevel; }
     public boolean isTalking() { return talking; }
     public String group() { return cfg("group", ""); }
+    public boolean groupHasPassword() { return !cfg("group-pass", "").isEmpty(); }
+    /** What the relay sees: the plain name, or (with a password) a hash of name + password, so the relay never sees
+     *  the password and people with the wrong one land in a different, empty group. */
+    String groupId() {
+        String g = group();
+        if (g.isEmpty() || !groupHasPassword()) return g;
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest((g + "\n" + cfg("group-pass", "")).getBytes(StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder("p-");
+            for (int i = 0; i < 12; i++) b.append(String.format("%02x", h[i]));
+            return b.toString();
+        } catch (Exception e) { return g; }
+    }
+    /** Joins (or with an empty name leaves) a group; returns an error or null. */
+    public String joinGroup(String name, String password) {
+        if (name.isEmpty()) { cfgSet("group", null); cfgSet("group-pass", null); sendText("{\"t\":\"group\",\"g\":\"\"}"); return null; }
+        String g = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "");
+        if (g.isEmpty() || g.length() > 32) return "Group names: letters, numbers, _ and -, up to 32.";
+        if (password.length() > 64) return "Passwords: up to 64 characters.";
+        cfgSet("group", g); cfgSet("group-pass", password.isEmpty() ? null : password);
+        sendText("{\"t\":\"group\",\"g\":\"" + groupId() + "\"}");
+        return null;
+    }
     public List<String> groupMembers() { return groupMembers; }
     public List<String> peers() {
         List<String> l = new ArrayList<>(peers);

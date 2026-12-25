@@ -19,7 +19,7 @@ It's client side only: no server plugin. It only works for players who have this
 6. The first time, `_BirdBot_` whispers you a code. The mod catches it and sends it back for you (you won't see it).
    This proves you're really you, so nobody can talk under your name. It only happens once.
 
-Check the sha256 of the jar is the one \_abird\_ gave you before you install it.
+Check the jar's sha256 matches SHA256SUMS.txt on the GitHub release before you install it.
 
 ## How to use it
 | Key / command | What it does |
@@ -34,7 +34,7 @@ Players with the mod have **6b vc** over their head (green while talking, red if
 In the menu (**V**) you can:
 - choose **Push to talk**, **Auto** (talks when you speak; set the level with the mic bar), or **Always on**
 - change mic volume, the noise gate, and auto volume
-- join a **group**: everyone in it hears each other at any distance
+- join a **group** (with an optional password): everyone in it hears each other at any distance
 - set each player's volume, or **mute**, **block** or **report** them
 
 You hear players you have loaded within the range (48 blocks by default; change it under V > More settings).
@@ -43,19 +43,19 @@ You hear players you have loaded within the range (48 blocks by default; change 
 It's anarchy, so swearing is fine. **Slurs are not.** Saying one mutes you for everyone: 30 minutes the first time, then a day.
 Press V to see the list (starred).
 
-Creepy behaviour (asking someone's age, if they're alone, for pictures, to add you on Snapchat or Discord...) is reported to \_abird\_.
-The worst gets an automatic 24-hour mute, and \_abird\_ can ban people from voice chat.
+Creepy behaviour (asking someone's age, if they're alone, for pictures, to add you on Snapchat or Discord...) is reported to our mod team.
+The worst gets an automatic 24-hour mute, and our mod team can ban people from voice chat.
 
 ## Someone making you uncomfortable?
 1. Press **V** and open the **Players** tab.
 2. Press **Block**: you stop hearing them **and they stop hearing you**, right away.
-3. Press **Report**, say what happened, and send it. \_abird\_ gets their voice from before and after, and can ban them.
+3. Press **Report**, say what happened, and send it. Our mod team gets their voice from before and after, and can ban them.
 
 No menu? Type `.voice block <name>` or `.voice report <name> <what happened>`.
 If anyone asks your age, where you live, for pictures, or to move to another app: don't answer, block, and report.
 
 ## Muted or banned unfairly?
-Press **V** and then **Appeal**, or type `.voice appeal <why>`. \_abird\_ sees what was heard and can lift it.
+Press **V** and then **Appeal**, or type `.voice appeal <why>`. Our mod team sees what was heard and can lift it.
 
 ## Privacy: what happens to your voice
 - **No coordinates are sent.** The mod only tells the relay your Minecraft name, that you're on 6b6t, and the names of players you have loaded nearby.
@@ -65,7 +65,7 @@ Press **V** and then **Appeal**, or type `.voice appeal <why>`. \_abird\_ sees w
 - **What gets saved:** a clip and the (starred) text when the filter is hit; when someone is reported, their voice from the
   5 minutes before and 15 minutes after, with a transcript; appeals; mutes and bans; the code that proves your name.
 - **Saved voice clips are deleted after 30 days.**
-- Nobody else is told who reported whom. Only \_abird\_ can see reports.
+- Nobody else is told who reported whom. Only our mod team can see reports.
 
 Don't want this? Then don't install the mod. Remove the jar any time and nothing more is sent.
 
