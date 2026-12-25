@@ -42,7 +42,7 @@ public class VoiceMenu extends WindowScreen {
             var ap = add(theme.horizontalList()).expandX().widget();
             ap.add(theme.label("Muted or banned unfairly?")).expandX();
             WButton b = ap.add(theme.button("Appeal")).widget();
-            b.action = () -> mc().gui.setScreen(new AppealScreen(theme, this, logic));
+            b.action = () -> Compat.setScreen(new AppealScreen(theme, this, logic));
         }
 
         // ---- rules ----
@@ -134,7 +134,7 @@ public class VoiceMenu extends WindowScreen {
                 block.action = () -> logic.block(name, block.checked);
                 p.add(theme.label("block"));
                 WButton rep = p.add(theme.button("Report")).widget();
-                rep.action = () -> mc().gui.setScreen(new ReportScreen(theme, this, logic, name));
+                rep.action = () -> Compat.setScreen(new ReportScreen(theme, this, logic, name));
                 p.row();
             }
         }
@@ -157,10 +157,10 @@ public class VoiceMenu extends WindowScreen {
             WButton send = row.add(theme.button("Send report")).widget();
             send.action = () -> {
                 String err = logic.report(who, why.get());
-                if (err != null) send.set(err); else mc().gui.setScreen(back);
+                if (err != null) send.set(err); else Compat.setScreen(back);
             };
             WButton cancel = row.add(theme.button("Cancel")).widget();
-            cancel.action = () -> mc().gui.setScreen(back);
+            cancel.action = () -> Compat.setScreen(back);
         }
     }
 
@@ -177,7 +177,7 @@ public class VoiceMenu extends WindowScreen {
             WButton send = row.add(theme.button("Send appeal")).widget();
             send.action = () -> { if (why.get().isBlank()) { result.set("Write why first."); return; } result.set("Sending..."); logic.appeal(why.get(), result::set); };
             WButton cancel = row.add(theme.button("Back")).widget();
-            cancel.action = () -> mc().gui.setScreen(back);
+            cancel.action = () -> Compat.setScreen(back);
         }
     }
 

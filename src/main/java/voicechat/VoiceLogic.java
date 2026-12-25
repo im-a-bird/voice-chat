@@ -73,15 +73,15 @@ public class VoiceLogic implements VoiceRunner {
         try {
             int code = key.getValue();
             if (code <= 0 || code >= 400) return false;
-            glfw = com.mojang.blaze3d.platform.InputConstants.isKeyDown(code);
-            boolean vNow = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_V);
+            glfw = Compat.keyDown(code);
+            boolean vNow = Compat.keyDown(com.mojang.blaze3d.platform.InputConstants.KEY_V);
             long t = System.currentTimeMillis();
             if (false) {
                 lastSetLog = t;
                 System.out.println("[voice-chat] key check: setting=" + key + " value=" + key.getValue() + " V down in window=" + vNow + " window focused=" + mc.isWindowActive());
             }
         } catch (Throwable e) { System.out.println("[voice-chat] key check failed: " + e); }
-        Object screen = mc.gui.screen();
+        Object screen = Compat.screen();
         boolean typing = screen instanceof net.minecraft.client.gui.screens.ChatScreen || screen instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
         long now = System.currentTimeMillis();
         if ((meteor || glfw) && now - lastKeyLog > 60000) {
@@ -290,10 +290,10 @@ public class VoiceLogic implements VoiceRunner {
                 mc.execute(() -> m.info("V now opens the Voice Chat menu. Hold B to talk (change it in the menu)."));
             }
         }
-        boolean menuKey = com.mojang.blaze3d.platform.InputConstants.isKeyDown(menuKeyCode());
-        if (menuKey && !menuKeyWas && mc.gui.screen() == null) openMenu();
+        boolean menuKey = Compat.keyDown(menuKeyCode());
+        if (menuKey && !menuKeyWas && Compat.screen() == null) openMenu();
         menuKeyWas = menuKey;
-        if (mc.gui.screen() instanceof VoiceMenu vm) vm.update();
+        if (Compat.screen() instanceof VoiceMenu vm) vm.update();
         pttDown = pttHeld();
         long now = System.currentTimeMillis();
         if (now - lastMicLog > 5000) {
@@ -368,7 +368,7 @@ public class VoiceLogic implements VoiceRunner {
         if (now < mutedUntil) lines.add("voice: you're muted for " + Math.max(1, (mutedUntil - now) / 60000) + " min");
         if (lines.isEmpty()) return;
         TextRenderer tr = TextRenderer.get();
-        tr.begin(event.graphics);
+        Compat.beginText(tr, event.graphics);
         double y = 4;
         for (String s : lines) { tr.render(s, 4, y, s.startsWith("voice:") ? new Color(255, 120, 120) : new Color(95, 211, 141), true); y += tr.getHeight(true) + 1; }
         tr.end();
@@ -502,7 +502,7 @@ public class VoiceLogic implements VoiceRunner {
             if (me && mc.options.getCameraType().isFirstPerson()) continue;
             var pos = new org.joml.Vector3d(p.getX(), p.getY() + p.getBbHeight() + 0.85, p.getZ());
             if (!meteordevelopment.meteorclient.utils.render.NametagUtils.to2D(pos, 1)) continue;
-            if (tr == null) { tr = TextRenderer.get(); tr.begin(event.graphics); }
+            if (tr == null) { tr = TextRenderer.get(); Compat.beginText(tr, event.graphics); }
             String mark = "((( talking )))";
             tr.render(mark, pos.x - tr.getWidth(mark, true) / 2, pos.y, new Color(95, 211, 141), true);
         }
@@ -585,7 +585,7 @@ public class VoiceLogic implements VoiceRunner {
     private int menuKeyCode() {
         try { return Integer.parseInt(cfg("menu-key", String.valueOf(com.mojang.blaze3d.platform.InputConstants.KEY_V))); } catch (NumberFormatException e) { return com.mojang.blaze3d.platform.InputConstants.KEY_V; }
     }
-    public void openMenu() { mc.gui.setScreen(new VoiceMenu(meteordevelopment.meteorclient.gui.GuiThemes.get(), m, this)); }
+    public void openMenu() { Compat.setScreen(new VoiceMenu(meteordevelopment.meteorclient.gui.GuiThemes.get(), m, this)); }
     public float micLevel() { return audio.micLevel; }
     public boolean isTalking() { return talking; }
     public String group() { return cfg("group", ""); }
