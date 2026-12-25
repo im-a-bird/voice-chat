@@ -1,6 +1,6 @@
 # Voice Chat for 6b6t
 
-Client-side proximity voice chat for **6b6t.org**, as a Meteor Client addon (Fabric, Minecraft 26.3). No server plugin:
+Client-side proximity voice chat for **6b6t.org**, as a Meteor Client addon (Fabric; Minecraft 26.4, 26.3, 26.2, 26.1, 1.21.11, 1.21.10). No server plugin:
 voice goes through a small relay run by \_abird\_. Made by **\_abird\_**.
 
 **Players: see [HOW-TO-INSTALL.md](HOW-TO-INSTALL.md)** (install, keys, rules, block / report / appeal, privacy).
@@ -12,7 +12,7 @@ voice goes through a small relay run by \_abird\_. Made by **\_abird\_**.
   - `VoiceMenu.java`: the menu on V.
   - `Audio.java`: microphone and speaker, Opus 48 kHz encode and decode.
   - `Audio_opus/`: Concentus 1.0.2 (pure-Java Opus, BSD license, see THIRD-PARTY-NOTICES.txt), package renamed.
-- `build.sh` (test build) and `build-version.sh` (release build for 26.3, 26.2 or 26.1).
+- `build.sh` (test build), `build-version.sh` (release, 26.x) and `build-legacy.sh` + `legacy/` (release, 1.21.x).
 - `Compat.java` + `patches/`: the few calls that differ between Minecraft versions.
 
 ## What the mod sends
@@ -23,12 +23,17 @@ voice goes through a small relay run by \_abird\_. Made by **\_abird\_**.
 
 It doesn't read files outside its own `voice-chat/` config folder, and it doesn't download or run code.
 
-## Building
-Java 25. Put a `classpath.txt` next to `build.sh`: one line, `:`-separated, with the Minecraft 26.3 client jar (Mojang names),
-Fabric Loader, Meteor Client for 26.3 and the libraries they use (LWJGL, brigadier, ...). Then:
+## Versions
+26.4 (and 26.4.1), 26.3, 26.2, 26.1 (26.1.x), 1.21.11, 1.21.10. One source; the few calls that differ live in
+`Compat.java` (and `patches/<version>/`, where `fix.py` adjusts names that changed between versions).
 
-    ./build-version.sh 26.3 <minecraft-26.3-client.jar> <meteor-client jar> <fabric-api jar>
-    # release/voice-chat-1.0.0+26.3.jar; same for 26.2 and 26.1 (their small API differences are in patches/<version>/Compat.java)
+## Building
+- 26.x (Mojang names at runtime, no remapping), Java 25: put a `classpath.txt` next to `build-version.sh` (one line,
+  `:`-separated: the libraries Minecraft and Meteor use, like LWJGL and brigadier), then
+  `./build-version.sh 26.3 <minecraft-26.3-client.jar> <meteor-client jar> <fabric-api jar>`
+- 1.21.x (obfuscated, remapped with Fabric Loom): put Meteor's jar at `deps/<version>/meteor-client-<version>.jar` and
+  Orbit at `deps/orbit-0.2.4.jar`, then `./build-legacy.sh 1.21.10` (Gradle 9 on Java 21+).
+- `build.sh` is the test build with hot reload; the release builds cut hot reload out.
 
 ## License
 MIT, © 2026 \_abird\_. Concentus is BSD (see THIRD-PARTY-NOTICES.txt).

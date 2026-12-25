@@ -119,6 +119,7 @@ public class VoiceMenu extends Screen {
         button("Show who's talking: " + (m.showTalking.get() ? "ON" : "OFF"), left + half + 6, y, half, () -> { m.showTalking.set(!m.showTalking.get()); rebuildWidgets(); });
         y += 24;
         button("Voice chat: " + (m.isActive() ? "ON" : "OFF"), left, y, half, () -> { m.toggle(); rebuildWidgets(); });
+        button("6b vc over heads: " + (logic.headTags() ? "ON" : "OFF"), left + half + 6, y, half, () -> { logic.setHeadTags(!logic.headTags()); rebuildWidgets(); });
         return y + 24;
     }
 

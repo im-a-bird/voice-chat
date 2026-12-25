@@ -1,0 +1,23 @@
+// Builds Voice Chat for the older, obfuscated Minecraft versions (1.21.x): compiles the same code with Mojang names
+// and remaps it to intermediary. Usage: gradle build -Pmc=1.21.10  (sources are prepared by ../build-legacy.sh). By _abird_.
+plugins { id "fabric-loom" version "1.19.7" }
+
+def mc = project.property("mc")
+version = "1.0.0+" + mc
+base { archivesName = "voice-chat" }
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:0.19.5"
+    modCompileOnly files("../deps/${mc}/meteor-client-${mc}.jar")
+    compileOnly files("../deps/orbit-0.2.4.jar")
+}
+
+sourceSets.main.java.srcDirs = ["build-src/${mc}/java"]
+sourceSets.main.resources.srcDirs = ["build-src/${mc}/resources"]
+
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = "UTF-8"; options.compilerArgs << "-nowarn" }
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }

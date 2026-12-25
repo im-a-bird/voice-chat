@@ -357,9 +357,10 @@ public class VoiceLogic implements VoiceRunner {
     }
 
     @Override public void onRender(Render2DEvent event) {
-        if (!m.showTalking.get() || mc.player == null) return;
+        if (mc.player == null) return;
         long now = System.currentTimeMillis();
-        heads(event, now);
+        if (headTags()) heads(event, now);
+        if (!m.showTalking.get()) return;
         List<String> lines = new ArrayList<>();
         if (talking) lines.add("you are talking");
         for (var e : audio.voices.entrySet()) if (now - e.getValue().lastHeard < 300 && (e.getValue().left > 0 || e.getValue().right > 0)) lines.add(e.getKey());
@@ -492,19 +493,28 @@ public class VoiceLogic implements VoiceRunner {
         }
     }
 
-    // ---- a talking mark over the heads of people talking ----
+    // ---- "6b vc" over the heads of players who have the mod: green while talking, red if muted or blocked ----
+    public boolean headTags() { return !cfg("heads", "on").equals("off"); }
+    public void setHeadTags(boolean on) { cfgSet("heads", on ? null : "off"); }
     private void heads(Render2DEvent event, long now) {
+        if (ws == null) return;
         TextRenderer tr = null;
+        java.util.Set<String> withMod = new java.util.HashSet<>(peers);
         for (AbstractClientPlayer p : mc.level.players()) {
             String name = p.getGameProfile().name();
             boolean me = p == mc.player;
-            if (me ? !talking : !(audio.voices.containsKey(name) && now - audio.voices.get(name).lastHeard < 300)) continue;
+            if (!me && !withMod.contains(name)) continue;
             if (me && mc.options.getCameraType().isFirstPerson()) continue;
+            if (!me && p.distanceTo(mc.player) > 64) continue;
+            Audio.Voice v = audio.voices.get(name);
+            boolean speaking = me ? talking : v != null && now - v.lastHeard < 300;
+            boolean silenced = !me && (m.isMuted(name) || isBlocked(name));
             var pos = new org.joml.Vector3d(p.getX(), p.getY() + p.getBbHeight() + 0.85, p.getZ());
             if (!meteordevelopment.meteorclient.utils.render.NametagUtils.to2D(pos, 1)) continue;
             if (tr == null) { tr = TextRenderer.get(); Compat.beginText(tr, event.graphics); }
-            String mark = "((( talking )))";
-            tr.render(mark, pos.x - tr.getWidth(mark, true) / 2, pos.y, new Color(95, 211, 141), true);
+            String mark = silenced ? "6b vc (muted)" : speaking ? "((( 6b vc )))" : "6b vc";
+            Color c = silenced ? new Color(255, 100, 100) : speaking ? new Color(85, 255, 85) : new Color(200, 200, 200);
+            tr.render(mark, pos.x - tr.getWidth(mark, true) / 2, pos.y, c, true);
         }
         if (tr != null) tr.end();
     }

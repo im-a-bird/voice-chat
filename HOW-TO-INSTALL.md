@@ -4,15 +4,16 @@ Proximity voice chat for **6b6t.org**. You hear players near you, and it gets qu
 It's client side only: no server plugin. It only works for players who have this mod.
 
 ## What you need
-- Minecraft **26.3** with **Fabric Loader 0.19.5** or newer
-- **Meteor Client** for 26.3
-- Java 25 (Prism Launcher and the official launcher set this up for you)
+- Minecraft **26.4, 26.3, 26.2, 26.1, 1.21.11 or 1.21.10** with **Fabric Loader**
+- **Meteor Client** for the same Minecraft version
+- Java 25 for 26.x, Java 21 for 1.21.x (Prism Launcher and the official launcher set this up for you)
+- Pick the jar that matches your version: `voice-chat-1.0.0+<version>.jar` (26.4 also works on 26.4.1, 26.1 on 26.1.x)
 - A microphone
 
 ## Install
 1. **Turn off Simple Voice Chat** if you have it (rename its jar to end in `.disabled`, or remove it). Both use the V key.
 2. Close Minecraft.
-3. Put `voice-chat-1.0.0+26.3.jar` in your `mods` folder, next to Meteor.
+3. Put the `voice-chat-1.0.0+<your version>.jar` in your `mods` folder, next to Meteor.
 4. Start Minecraft. If your computer asks whether Minecraft (or your launcher) can use the microphone, click **Allow**.
 5. Join **6b6t.org**. The mod turns on by itself.
 6. The first time, `_BirdBot_` whispers you a code. The mod catches it and sends it back for you (you won't see it).
@@ -23,10 +24,12 @@ Check the sha256 of the jar is the one \_abird\_ gave you before you install it.
 ## How to use it
 | Key / command | What it does |
 |---|---|
-| **V** | Opens the Voice Chat menu |
+| **V** | Opens the Voice Chat menu (tabs: Rules, Talk, Group, Players, Help) |
 | **B** (hold) | Push to talk (you can change the key in the menu) |
 | `.voice` | Shows if you're connected |
 | `.voice help` | Every command |
+
+Players with the mod have **6b vc** over their head (green while talking, red if you muted or blocked them).
 
 In the menu (**V**) you can:
 - choose **Push to talk**, **Auto** (talks when you speak; set the level with the mic bar), or **Always on**
@@ -44,8 +47,8 @@ Creepy behaviour (asking someone's age, if they're alone, for pictures, to add y
 The worst gets an automatic 24-hour mute, and \_abird\_ can ban people from voice chat.
 
 ## Someone making you uncomfortable?
-1. Press **V** and open **Players with the mod here**.
-2. Tick **block**: you stop hearing them **and they stop hearing you**, right away.
+1. Press **V** and open the **Players** tab.
+2. Press **Block**: you stop hearing them **and they stop hearing you**, right away.
 3. Press **Report**, say what happened, and send it. \_abird\_ gets their voice from before and after, and can ban them.
 
 No menu? Type `.voice block <name>` or `.voice report <name> <what happened>`.

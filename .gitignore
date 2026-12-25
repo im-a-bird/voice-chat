@@ -1,7 +1,13 @@
 out/
 dist/
 release/
-build-public/
+build-*/
+!build-version.sh
+!build-legacy.sh
 classpath.txt
+deps/
+legacy/build/
+legacy/.gradle/
+legacy/build-src/
 *.class
 .DS_Store

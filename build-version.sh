@@ -18,7 +18,10 @@ s = s.replace('.defaultValue(true).build());\n\n    private VoiceRunner', '.defa
 s = s.replace('.description("Load new voice code from hot/voice-chat.jar as soon as it changes (for testing).")', '.description("Not used in the release build.")')
 open(p, "w").write(s)
 PY
-[ -d "patches/$LABEL" ] && cp -r "patches/$LABEL/." "$W/src/"     # per-version source changes, if any
+if [ -d "patches/$LABEL" ]; then                                    # per-version source changes, if any
+  find "patches/$LABEL" -name '*.java' | while read f; do rel="${f#patches/$LABEL/}"; mkdir -p "$W/src/$(dirname "$rel")"; cp "$f" "$W/src/$rel"; done
+  [ -f "patches/$LABEL/fix.py" ] && python3 "patches/$LABEL/fix.py" "$W/src"
+fi
 javac -encoding UTF-8 --release 25 -nowarn -d "$W/out" -cp "$CP" $(find "$W/src" -name '*.java')
 cp -r src/main/resources/* "$W/out/"
 python3 - "$W/out/fabric.mod.json" "$LABEL" <<'PY'
