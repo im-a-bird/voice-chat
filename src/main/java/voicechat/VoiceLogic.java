@@ -520,11 +520,11 @@ public class VoiceLogic implements VoiceRunner {
 
     // ---- rules, blocking, reports ----
     public static final String[] TUTORIAL = {
-        "1. Press V to open this menu (in game, not in chat).",
-        "2. Open \"Players with the mod here\" and find their name.",
-        "3. Tick \"block\": you stop hearing them AND they stop hearing you, right away. It stays until you untick it.",
-        "   (\"mute\" only stops you hearing them; they still hear you.)",
-        "4. Press \"Report\", say what happened, and press Send report.",
+        "1. Press V to open the Voice Chat menu (in game, not in chat).",
+        "2. Go to the Players tab and find their name.",
+        "3. Press Block: you stop hearing them AND they stop hearing you, right away. It stays until you press Unblock.",
+        "   (Mute only stops you hearing them; they still hear you.)",
+        "4. Press Report, say what happened, and press Send.",
         "   _abird_ gets their voice from the 5 minutes before and the 15 minutes after, written out, and can ban them.",
         "   Nobody else is told who reported. False reports waste everyone's time.",
         "No menu? Type .voice block <name> or .voice report <name> <what happened> in chat.",
@@ -585,7 +585,7 @@ public class VoiceLogic implements VoiceRunner {
     private int menuKeyCode() {
         try { return Integer.parseInt(cfg("menu-key", String.valueOf(com.mojang.blaze3d.platform.InputConstants.KEY_V))); } catch (NumberFormatException e) { return com.mojang.blaze3d.platform.InputConstants.KEY_V; }
     }
-    public void openMenu() { Compat.setScreen(new VoiceMenu(meteordevelopment.meteorclient.gui.GuiThemes.get(), m, this)); }
+    public void openMenu() { Compat.setScreen(new VoiceMenu(m, this)); }
     public float micLevel() { return audio.micLevel; }
     public boolean isTalking() { return talking; }
     public String group() { return cfg("group", ""); }

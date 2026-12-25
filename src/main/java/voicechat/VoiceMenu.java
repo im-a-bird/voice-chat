@@ -1,197 +1,295 @@
 package voicechat;
 
 // Author: _abird_
-// The Voice Chat menu (V by default): how you talk, your mic level, groups, nearby players (volume / mute),
-// and the module's other settings. Hot-loaded with the voice code.
+// The Voice Chat menu (V by default): its own Minecraft-style screen, not Meteor's.
+// Tabs: Rules (open every time until you press "Close rules"), Talk, Group, Players, Help.
+// Uses only vanilla widgets that are the same in 26.1, 26.2 and 26.3.
 
-import meteordevelopment.meteorclient.gui.GuiTheme;
-import meteordevelopment.meteorclient.gui.WindowScreen;
-import meteordevelopment.meteorclient.gui.widgets.WLabel;
-import meteordevelopment.meteorclient.gui.widgets.containers.WTable;
-import meteordevelopment.meteorclient.gui.widgets.input.WDropdown;
-import meteordevelopment.meteorclient.gui.widgets.input.WSlider;
-import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
-import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
-import meteordevelopment.meteorclient.gui.widgets.pressable.WCheckbox;
+import meteordevelopment.meteorclient.utils.misc.Keybind;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleFunction;
 
-public class VoiceMenu extends WindowScreen {
-    public enum Talk {
-        PUSH_TO_TALK("Push to talk"), AUTO("Auto (when you speak)"), ALWAYS("Always on");
-        final String label;
-        Talk(String l) { label = l; }
-        @Override public String toString() { return label; }
-    }
+public class VoiceMenu extends Screen {
+    enum Tab { RULES("Rules"), TALK("Talk"), GROUP("Group"), PLAYERS("Players"), HELP("Help");
+        final String label; Tab(String l) { label = l; } }
+
+    static final int WHITE = 0xFFFFFFFF, GREY = 0xFFAAAAAA, GREEN = 0xFF55FF55, RED = 0xFFFF5555, YELLOW = 0xFFFFFF55;
+    private static Tab lastTab = Tab.TALK;
 
     private final VoiceChat m;
     private final VoiceLogic logic;
-    WLabel micLabel, statusLabel;
+    private Tab tab;
+    private int left, top, w;
+    private final List<Object[]> texts = new ArrayList<>();   // {x, y, String, color, wrapWidth}
+    private int meterX = -1, meterY, meterW;
+    private boolean waitingKey;
+    private int page;
     private List<String> shownPeers = List.of(), shownGroup = List.of();
+    private boolean shownPunished;
 
-    public VoiceMenu(GuiTheme theme, VoiceChat m, VoiceLogic logic) {
-        super(theme, "Voice Chat");
+    public VoiceMenu(VoiceChat m, VoiceLogic logic) {
+        super(Component.literal("Voice Chat"));
         this.m = m; this.logic = logic;
+        tab = logic.cfgFlag("rules-closed") ? lastTab : Tab.RULES;   // the rules stay open until you close them
+    }
+
+    @Override public boolean isPauseScreen() { return false; }
+
+    // ---- layout ----
+    @Override
+    protected void init() {
+        texts.clear(); meterX = -1;
+        w = Math.min(400, width - 20);
+        left = (width - w) / 2;
+        top = Math.max(8, height / 2 - 120);
+        int tabW = (w - 4 * 4) / 5;
+        for (int i = 0; i < Tab.values().length; i++) {
+            Tab t = Tab.values()[i];
+            Button b = button(t.label, left + i * (tabW + 4), top + 14, tabW, () -> { tab = t; if (t != Tab.RULES) lastTab = t; waitingKey = false; page = 0; rebuildWidgets(); });
+            b.active = t != tab;
+        }
+        int y = top + 44;
+        shownPunished = logic.punished();
+        if (shownPunished) {
+            text(left, y + 6, "You're muted or banned in voice chat.", RED);
+            button("Appeal", left + w - 80, y, 80, () -> Compat.setScreen(new AppealScreen(this, logic)));
+            y += 24;
+        }
+        int end = switch (tab) {
+            case RULES -> rules(y);
+            case TALK -> talk(y);
+            case GROUP -> group(y);
+            case PLAYERS -> players(y);
+            case HELP -> help(y);
+        };
+        button("Done", width / 2 - 50, Math.min(height - 26, end + 10), 100, this::onClose);
+    }
+
+    private int rules(int y) {
+        List<String> words = logic.rules();
+        y = para(y, "It's anarchy, so swearing is fine. Saying any of these gets you muted for everyone (30 minutes, then a day):", WHITE);
+        y = para(y + 2, words.isEmpty() ? "(the list loads when you connect to 6b6t)" : String.join(", ", words), YELLOW);
+        y = para(y + 6, "Creepy stuff (asking someone's age, if they're alone, for pictures, to add you on Snapchat or Discord...) is reported to _abird_. The worst gets a 24-hour mute.", WHITE);
+        y = para(y + 6, "Someone making you uncomfortable? Go to Players: Block them (you stop hearing each other) and Report them.", WHITE);
+        y = para(y + 6, "Muted unfairly? An Appeal button shows at the top of this menu.", GREY);
+        if (!logic.cfgFlag("rules-closed")) {
+            button("Close rules", width / 2 - 60, y + 8, 120, () -> { logic.cfgFlagSet("rules-closed"); tab = lastTab; rebuildWidgets(); });
+            y += 28;
+        }
+        return y;
+    }
+
+    private int talk(int y) {
+        text(left, y - 12, logic.shortStatus(), GREY);
+        int half = (w - 6) / 2;
+        String modeName = switch (m.mode.get()) { case PushToTalk -> "Push to talk"; case VoiceActivation -> "Auto (when you speak)"; case AlwaysOn -> "Always on"; };
+        button("Mode: " + modeName, left, y, half, () -> {
+            m.mode.set(switch (m.mode.get()) { case PushToTalk -> VoiceChat.Mode.VoiceActivation; case VoiceActivation -> VoiceChat.Mode.AlwaysOn; case AlwaysOn -> VoiceChat.Mode.PushToTalk; });
+            rebuildWidgets();
+        });
+        if (m.mode.get() == VoiceChat.Mode.PushToTalk)
+            button(waitingKey ? "Press a key... (Esc: cancel)" : "Talk key: " + m.talkKey.get(), left + half + 6, y, half, () -> { waitingKey = true; rebuildWidgets(); });
+        else if (m.mode.get() == VoiceChat.Mode.VoiceActivation)
+            slider(left + half + 6, y, half, v -> String.format(Locale.ROOT, "Auto-talk level: %.2f", v), 0, 0.5, m.threshold.get(), m.threshold::set);
+        y += 26;
+        text(left, y, "Your mic:", WHITE);
+        meterX = left + 52; meterY = y - 1; meterW = w - 52;
+        y += 14;
+        if (m.mode.get() == VoiceChat.Mode.VoiceActivation) { y = para(y, "Talk, then set the auto-talk level (yellow line) just under your bar, and above the noise when you're quiet.", GREY); y += 4; }
+        slider(left, y, half, v -> String.format(Locale.ROOT, "Mic volume: %.0f%%", v * 100), 0, 4, m.micGain.get(), m.micGain::set);
+        slider(left + half + 6, y, half, v -> v < 0.005 ? "Noise gate: off" : String.format(Locale.ROOT, "Noise gate: %.2f", v), 0, 0.5, logic.gate(),
+            v -> logic.command(v < 0.005 ? "gate off" : String.format(Locale.ROOT, "gate %.3f", v)));
+        y += 24;
+        slider(left, y, half, v -> String.format(Locale.ROOT, "Voices volume: %.0f%%", v * 100), 0, 2, m.volume.get(), m.volume::set);
+        slider(left + half + 6, y, half, v -> String.format(Locale.ROOT, "Hearing range: %.0f blocks", v), 8, 96, m.range.get(), v -> m.range.set((double) Math.round(v)));
+        y += 24;
+        button("Auto volume: " + (logic.agc() ? "ON" : "OFF"), left, y, half, () -> { logic.command("agc " + (logic.agc() ? "off" : "on")); rebuildWidgets(); });
+        button("Show who's talking: " + (m.showTalking.get() ? "ON" : "OFF"), left + half + 6, y, half, () -> { m.showTalking.set(!m.showTalking.get()); rebuildWidgets(); });
+        y += 24;
+        button("Voice chat: " + (m.isActive() ? "ON" : "OFF"), left, y, half, () -> { m.toggle(); rebuildWidgets(); });
+        return y + 24;
+    }
+
+    private int group(int y) {
+        y = para(y, "Everyone in the same group hears each other at any distance, anywhere on the map.", WHITE) + 6;
+        String g = logic.group();
+        if (g.isEmpty()) {
+            text(left, y, "You're not in a group.", GREY);
+            y += 14;
+            EditBox name = addRenderableWidget(new EditBox(font, left, y, w - 86, 20, Component.literal("Group name")));
+            name.setMaxLength(32);
+            name.setHint(Component.literal("group name (letters, numbers, _ -)"));
+            button("Join", left + w - 80, y, 80, () -> { if (!name.getValue().isBlank()) { logic.command("group " + name.getValue()); rebuildWidgets(); } });
+            return y + 24;
+        }
+        text(left, y + 6, "In group: " + g, GREEN);
+        button("Leave", left + w - 80, y, 80, () -> { logic.command("group leave"); rebuildWidgets(); });
+        y += 26;
+        shownGroup = logic.groupMembers();
+        return para(y, shownGroup.isEmpty() ? "Nobody else from it is online." : "Online in it: " + String.join(", ", shownGroup), WHITE);
+    }
+
+    private int players(int y) {
+        shownPeers = logic.peers();
+        if (shownPeers.isEmpty()) return para(y, "Nobody else with Voice Chat is on this server right now.", GREY);
+        text(left, y, "Volume, mute, block (neither of you hears the other) or report.", GREY);
+        y += 14;
+        int perPage = Math.max(1, Math.min(6, (height - y - 60) / 24));
+        int pages = (shownPeers.size() + perPage - 1) / perPage;
+        page = Math.max(0, Math.min(page, pages - 1));
+        int nameW = Math.min(100, w / 4), rest = w - nameW - 4 * 4;
+        int volW = rest * 34 / 100, btnW = (rest - volW) / 3;
+        for (int i = page * perPage; i < Math.min(shownPeers.size(), (page + 1) * perPage); i++) {
+            String name = shownPeers.get(i);
+            int x = left;
+            text(x, y + 6, name, logic.isBlocked(name) ? RED : WHITE);
+            x += nameW + 4;
+            slider(x, y, volW, v -> String.format(Locale.ROOT, "Vol %.0f%%", v), 0, 300, logic.playerVolumePercent(name), v -> logic.command("vol " + name + " " + Math.round(v)));
+            x += volW + 4;
+            button(m.isMuted(name) ? "Unmute" : "Mute", x, y, btnW, () -> { m.mute(name, !m.isMuted(name)); rebuildWidgets(); });
+            x += btnW + 4;
+            button(logic.isBlocked(name) ? "Unblock" : "Block", x, y, btnW, () -> { logic.block(name, !logic.isBlocked(name)); rebuildWidgets(); });
+            x += btnW + 4;
+            button("Report", x, y, btnW, () -> Compat.setScreen(new ReportScreen(this, logic, name)));
+            y += 24;
+        }
+        if (pages > 1) {
+            Button prev = button("<", left, y + 2, 20, () -> { page--; rebuildWidgets(); }); prev.active = page > 0;
+            text(left + 26, y + 8, "page " + (page + 1) + " of " + pages, GREY);
+            Button next = button(">", left + 90, y + 2, 20, () -> { page++; rebuildWidgets(); }); next.active = page < pages - 1;
+            y += 24;
+        }
+        return y;
+    }
+
+    private int help(int y) {
+        text(left, y, "How to block or report someone", YELLOW);
+        y += 14;
+        for (String line : VoiceLogic.TUTORIAL) y = para(y, line, WHITE) + 1;
+        return para(y + 6, "Keys: V opens this menu, hold " + m.talkKey.get() + " to talk (push to talk). In chat: .voice help for every command.", GREY);
+    }
+
+    // ---- live parts ----
+    /** Called every tick while open: rebuilds when the player list, group or mute state changes. */
+    void update() {
+        if (tab == Tab.PLAYERS && !logic.peers().equals(shownPeers)) rebuildWidgets();
+        else if (tab == Tab.GROUP && !logic.group().isEmpty() && !logic.groupMembers().equals(shownGroup)) rebuildWidgets();
+        else if (logic.punished() != shownPunished) rebuildWidgets();
     }
 
     @Override
-    public void initWidgets() {
-        statusLabel = add(theme.label(logic.shortStatus(), true)).expandX().widget();
-        if (logic.punished()) {
-            var ap = add(theme.horizontalList()).expandX().widget();
-            ap.add(theme.label("Muted or banned unfairly?")).expandX();
-            WButton b = ap.add(theme.button("Appeal")).widget();
-            b.action = () -> Compat.setScreen(new AppealScreen(theme, this, logic));
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        g.text(font, "Voice Chat", width / 2 - font.width("Voice Chat") / 2, top, YELLOW);
+        for (Object[] t : texts) {
+            int x = (Integer) t[0], y = (Integer) t[1], color = (Integer) t[3], wrap = (Integer) t[4];
+            if (wrap <= 0) g.text(font, (String) t[2], x, y, color);
+            else for (FormattedCharSequence line : font.split(Component.literal((String) t[2]), wrap)) { g.text(font, line, x, y, color); y += font.lineHeight + 1; }
         }
-
-        // ---- rules ----
-        var rules = add(theme.section("Rules", false)).expandX().widget();
-        List<String> words = logic.rules();
-        rules.add(theme.label("It's anarchy, swearing is fine. These get you muted for everyone (30 min, then a day):", true)).expandX();
-        rules.add(theme.label(words.isEmpty() ? "(the word list loads when you connect)" : String.join(", ", words), true)).expandX();
-        rules.add(theme.label("Creepy stuff (asking someone's age, if they're alone, for pics, to add you on Snapchat...) is reported to _abird_, and the worst gets a 24 h mute.", true)).expandX();
-
-        // ---- tutorial ----
-        boolean firstTime = !logic.cfgFlag("seen-tutorial");
-        var tut = add(theme.section("How to block or report someone", firstTime)).expandX().widget();
-        for (String line : VoiceLogic.TUTORIAL) tut.add(theme.label(line, true)).expandX();
-        if (firstTime) logic.cfgFlagSet("seen-tutorial");
-
-        // ---- talking ----
-        var talk = add(theme.section("Talking")).expandX().widget();
-        WTable t = talk.add(theme.table()).expandX().widget();
-        t.add(theme.label("Mode"));
-        Talk now = switch (m.mode.get()) { case PushToTalk -> Talk.PUSH_TO_TALK; case VoiceActivation -> Talk.AUTO; case AlwaysOn -> Talk.ALWAYS; };
-        WDropdown<Talk> mode = t.add(theme.dropdown(Talk.values(), now)).expandX().widget();
-        mode.action = () -> {
-            m.mode.set(switch (mode.get()) { case PUSH_TO_TALK -> VoiceChat.Mode.PushToTalk; case AUTO -> VoiceChat.Mode.VoiceActivation; case ALWAYS -> VoiceChat.Mode.AlwaysOn; });
-            reload();
-        };
-        t.row();
-        if (m.mode.get() == VoiceChat.Mode.PushToTalk) {
-            t.add(theme.label("Talk key"));
-            t.add(theme.keybind(m.talkKey.get())).expandX();
-            t.row();
-        }
-        t.add(theme.label("Your mic"));
-        micLabel = t.add(theme.label(meter())).expandX().widget();
-        t.row();
-        if (m.mode.get() == VoiceChat.Mode.VoiceActivation) {
-            t.add(theme.label("Auto-talk level"));
-            WSlider lvl = t.add(theme.slider(m.threshold.get(), 0, 0.5)).expandX().widget();
-            lvl.action = () -> m.threshold.set(lvl.get());
-            t.row();
-            t.add(theme.label(""));
-            t.add(theme.label("Talk, then set this just under your mic bar (and above the noise when you're quiet).", true)).expandX();
-            t.row();
-        }
-        t.add(theme.label("Mic volume"));
-        WSlider mic = t.add(theme.slider(m.micGain.get(), 0, 4)).expandX().widget();
-        mic.action = () -> m.micGain.set(mic.get());
-        t.row();
-        t.add(theme.label("Noise gate"));
-        WSlider gate = t.add(theme.slider(logic.gate(), 0, 0.5)).expandX().widget();
-        gate.actionOnRelease = () -> logic.command(gate.get() < 0.005 ? "gate off" : String.format(Locale.ROOT, "gate %.3f", gate.get()));
-        t.row();
-        t.add(theme.label("Auto volume"));
-        WCheckbox agc = t.add(theme.checkbox(logic.agc())).widget();
-        agc.action = () -> logic.command("agc " + (agc.checked ? "on" : "off"));
-        t.row();
-
-        // ---- group ----
-        var grp = add(theme.section("Group (hear each other at any distance)")).expandX().widget();
-        String g = logic.group();
-        if (g.isEmpty()) {
-            grp.add(theme.label("You're not in a group. Anyone who joins the same name hears you anywhere."));
-            var row = grp.add(theme.horizontalList()).expandX().widget();
-            WTextBox name = row.add(theme.textBox("", (text, c) -> Character.isLetterOrDigit(c) || c == '_' || c == '-')).minWidth(220).expandX().widget();
-            WButton join = row.add(theme.button("Join")).widget();
-            join.action = () -> { if (!name.get().isBlank()) { logic.command("group " + name.get()); reload(); } };
-        } else {
-            var row = grp.add(theme.horizontalList()).expandX().widget();
-            row.add(theme.label("In group: " + g)).expandX();
-            WButton leave = row.add(theme.button("Leave")).widget();
-            leave.action = () -> { logic.command("group leave"); reload(); };
-            shownGroup = logic.groupMembers();
-            grp.add(theme.label(shownGroup.isEmpty() ? "Nobody else from it is online." : "Online in it: " + String.join(", ", shownGroup), true)).expandX();
-        }
-
-        // ---- people ----
-        var ppl = add(theme.section("Players with the mod here")).expandX().widget();
-        shownPeers = logic.peers();
-        if (shownPeers.isEmpty()) ppl.add(theme.label("Nobody else with Voice Chat is on this server right now."));
-        else {
-            WTable p = ppl.add(theme.table()).expandX().widget();
-            for (String name : shownPeers) {
-                p.add(theme.label(name)).expandCellX();
-                WSlider vol = p.add(theme.slider(logic.playerVolumePercent(name), 0, 300)).minWidth(160).widget();
-                vol.actionOnRelease = () -> logic.command("vol " + name + " " + Math.round(vol.get()));
-                WCheckbox mute = p.add(theme.checkbox(m.isMuted(name))).widget();
-                mute.action = () -> m.mute(name, mute.checked);
-                p.add(theme.label("mute"));
-                WCheckbox block = p.add(theme.checkbox(logic.isBlocked(name))).widget();
-                block.action = () -> logic.block(name, block.checked);
-                p.add(theme.label("block"));
-                WButton rep = p.add(theme.button("Report")).widget();
-                rep.action = () -> Compat.setScreen(new ReportScreen(theme, this, logic, name));
-                p.row();
+        if (meterX >= 0) {
+            float lvl = logic.micLevel();
+            int fillW = (int) Math.min(meterW, meterW * lvl * 2);
+            g.fill(meterX, meterY, meterX + meterW, meterY + 10, 0xFF202020);
+            g.fill(meterX, meterY, meterX + fillW, meterY + 10, logic.isTalking() ? 0xFF55FF55 : 0xFF888888);
+            if (m.mode.get() == VoiceChat.Mode.VoiceActivation) {
+                int tx = meterX + (int) Math.min(meterW, meterW * m.threshold.get() * 2);
+                g.fill(tx, meterY - 1, tx + 1, meterY + 11, 0xFFFFFF55);
             }
-        }
-
-        // ---- everything else ----
-        add(theme.section("More settings", true)).expandX().widget().add(theme.settings(m.settings)).expandX();
-    }
-
-    static net.minecraft.client.Minecraft mc() { return net.minecraft.client.Minecraft.getInstance(); }
-
-    /** Asks for a reason, then sends the report. */
-    static class ReportScreen extends WindowScreen {
-        private final VoiceMenu back; private final VoiceLogic logic; private final String who;
-        ReportScreen(GuiTheme theme, VoiceMenu back, VoiceLogic logic, String who) { super(theme, "Report " + who); this.back = back; this.logic = logic; this.who = who; }
-        @Override public void initWidgets() {
-            add(theme.label("What did " + who + " do? _abird_ gets their voice from the last 5 minutes and the next 15, with a transcript.", true)).expandX();
-            WTextBox why = add(theme.textBox("", (text, c) -> c >= ' ' && c != '"' && c != '\\')).minWidth(360).expandX().widget();
-            why.setFocused(true);
-            var row = add(theme.horizontalList()).expandX().widget();
-            WButton send = row.add(theme.button("Send report")).widget();
-            send.action = () -> {
-                String err = logic.report(who, why.get());
-                if (err != null) send.set(err); else Compat.setScreen(back);
-            };
-            WButton cancel = row.add(theme.button("Cancel")).widget();
-            cancel.action = () -> Compat.setScreen(back);
+            if (logic.isTalking()) g.text(font, "sending", meterX + meterW - font.width("sending") - 3, meterY + 1, 0xFF003300);
         }
     }
 
-    /** Asks why the mute/ban was unfair, then sends it to _abird_. */
-    static class AppealScreen extends WindowScreen {
-        private final VoiceMenu back; private final VoiceLogic logic;
-        AppealScreen(GuiTheme theme, VoiceMenu back, VoiceLogic logic) { super(theme, "Appeal"); this.back = back; this.logic = logic; }
-        @Override public void initWidgets() {
-            add(theme.label("Why was it unfair? _abird_ gets this with the transcript of what was heard, and can lift it. One appeal per 30 minutes.", true)).expandX();
-            WTextBox why = add(theme.textBox("", (text, c) -> c >= ' ')).minWidth(360).expandX().widget();
-            why.setFocused(true);
-            WLabel result = add(theme.label("")).expandX().widget();
-            var row = add(theme.horizontalList()).expandX().widget();
-            WButton send = row.add(theme.button("Send appeal")).widget();
-            send.action = () -> { if (why.get().isBlank()) { result.set("Write why first."); return; } result.set("Sending..."); logic.appeal(why.get(), result::set); };
-            WButton cancel = row.add(theme.button("Back")).widget();
-            cancel.action = () -> Compat.setScreen(back);
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        if (waitingKey) {
+            if (e.key() != 256) m.talkKey.set(Keybind.fromKey(e.key()));   // 256 = Escape: cancel
+            waitingKey = false; rebuildWidgets();
+            return true;
         }
+        return super.keyPressed(e);
     }
 
-    private String meter() {
-        float lvl = logic.micLevel();
-        int bars = Math.min(20, Math.round(lvl * 40));
-        String bar = "|".repeat(bars) + ".".repeat(20 - bars);
-        return bar + String.format(Locale.ROOT, "  %.2f", lvl) + (logic.isTalking() ? "  (sending)" : "");
+    // ---- small helpers ----
+    private Button button(String label, int x, int y, int width, Runnable action) {
+        return addRenderableWidget(Button.builder(Component.literal(label), b -> action.run()).bounds(x, y, width, 20).build());
     }
 
-    /** Called every tick while open: live mic bar, and a rebuild when the player or group list changes. */
-    void update() {
-        if (micLabel != null) micLabel.set(meter());
-        if (statusLabel != null) statusLabel.set(logic.shortStatus());
-        if (!logic.peers().equals(shownPeers) || !logic.groupMembers().equals(shownGroup) && !logic.group().isEmpty()) reload();
+    private void slider(int x, int y, int width, DoubleFunction<String> label, double min, double max, double now, DoubleConsumer apply) {
+        addRenderableWidget(new Slider(x, y, width, label, min, max, now, apply));
+    }
+
+    private void text(int x, int y, String s, int color) { texts.add(new Object[]{x, y, s, color, 0}); }
+
+    /** Wrapped text across the panel; returns the y under it. */
+    private int para(int y, String s, int color) {
+        texts.add(new Object[]{left, y, s, color, w});
+        return y + font.split(Component.literal(s), w).size() * (font.lineHeight + 1);
+    }
+
+    static class Slider extends AbstractSliderButton {
+        private final DoubleFunction<String> label; private final DoubleConsumer apply; private final double min, max;
+        Slider(int x, int y, int w, DoubleFunction<String> label, double min, double max, double now, DoubleConsumer apply) {
+            super(x, y, w, 20, Component.empty(), Math.max(0, Math.min(1, (now - min) / (max - min))));
+            this.label = label; this.apply = apply; this.min = min; this.max = max;
+            updateMessage();
+        }
+        double real() { return min + value * (max - min); }
+        @Override protected void updateMessage() { if (label != null) setMessage(Component.literal(label.apply(real()))); }
+        @Override protected void applyValue() { apply.accept(real()); }
+    }
+
+    /** One line to type and a Send / Back pair. */
+    abstract static class AskScreen extends Screen {
+        final VoiceMenu back; final VoiceLogic logic; final String prompt;
+        EditBox box; volatile String result = "";
+        AskScreen(String title, String prompt, VoiceMenu back, VoiceLogic logic) { super(Component.literal(title)); this.prompt = prompt; this.back = back; this.logic = logic; }
+        @Override public boolean isPauseScreen() { return false; }
+        abstract void send(String text);
+        @Override protected void init() {
+            int w = Math.min(360, width - 20), l = (width - w) / 2, y = height / 2 - 30;
+            box = addRenderableWidget(new EditBox(font, l, y, w, 20, Component.literal("why")));
+            box.setMaxLength(200);
+            setInitialFocus(box);
+            addRenderableWidget(Button.builder(Component.literal("Send"), b -> { if (box.getValue().isBlank()) result = "Write something first."; else send(box.getValue()); }).bounds(l, y + 26, w / 2 - 3, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Back"), b -> Compat.setScreen(back)).bounds(l + w / 2 + 3, y + 26, w / 2 - 3, 20).build());
+        }
+        @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float d) {
+            super.extractRenderState(g, mx, my, d);
+            int w = Math.min(360, width - 20), l = (width - w) / 2, y = height / 2 - 30 - 6;
+            List<FormattedCharSequence> lines = font.split(Component.literal(prompt), w);
+            int ty = y - lines.size() * (font.lineHeight + 1);
+            g.text(font, title.getString(), width / 2 - font.width(title.getString()) / 2, ty - 14, YELLOW);
+            for (FormattedCharSequence line : lines) { g.text(font, line, l, ty, WHITE); ty += font.lineHeight + 1; }
+            if (!result.isEmpty()) g.text(font, result, l, height / 2 + 22, GREY);
+        }
+        @Override public void onClose() { Compat.setScreen(back); }
+    }
+
+    static class ReportScreen extends AskScreen {
+        final String who;
+        ReportScreen(VoiceMenu back, VoiceLogic logic, String who) {
+            super("Report " + who, "What did " + who + " do? _abird_ gets their voice from the 5 minutes before and the 15 minutes after, with a transcript. Nobody is told who reported.", back, logic);
+            this.who = who;
+        }
+        @Override void send(String text) { String err = logic.report(who, text); if (err != null) result = err; else Compat.setScreen(back); }
+    }
+
+    static class AppealScreen extends AskScreen {
+        AppealScreen(VoiceMenu back, VoiceLogic logic) {
+            super("Appeal", "Why was the mute or ban unfair? _abird_ sees this with what was heard, and can lift it. One appeal per 30 minutes.", back, logic);
+        }
+        @Override void send(String text) { result = "Sending..."; logic.appeal(text, r -> result = r); }
     }
 }
