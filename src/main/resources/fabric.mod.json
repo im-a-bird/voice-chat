@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "voice-chat",
+  "version": "1.0.0",
+  "name": "Voice Chat",
+  "description": "Proximity voice chat for 6b6t.org. Client side only (no server plugin): voice goes through _abird_'s relay. Opus 48 kHz, push to talk / auto talk, groups, block, report. Speech is transcribed on the relay's server to filter slurs and creepy behaviour. By _abird_.",
+  "authors": [
+    "_abird_"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "meteor": [
+      "voicechat.VoiceChatAddon"
+    ]
+  },
+  "custom": {
+    "meteor-client:color": "95,211,141"
+  },
+  "depends": {
+    "java": ">=25",
+    "minecraft": "~26.3",
+    "meteor-client": "*",
+    "fabricloader": ">=0.19.5"
+  }
+}

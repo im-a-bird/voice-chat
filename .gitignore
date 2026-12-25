@@ -1,0 +1,7 @@
+out/
+dist/
+release/
+build-public/
+classpath.txt
+*.class
+.DS_Store
