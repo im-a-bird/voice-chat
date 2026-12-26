@@ -25,5 +25,5 @@ d["depends"]["minecraft"] = "~" + v; d["depends"]["java"] = ">=21"; d["depends"]
 open(p, "w").write(json.dumps(d, indent=2))
 PY
 (cd legacy && ../deps/gradle-9.9.4/bin/gradle -q --no-daemon build -Pmc="$MC")
-mkdir -p release && cp "legacy/build/libs/voice-chat-1.0.0+$MC.jar" "release/voice-chat-1.0.0+$MC.jar"
-echo "built release/voice-chat-1.0.0+$MC.jar"
+mkdir -p release && cp "legacy/build/libs/voice-chat-1.0.1+$MC.jar" "release/voice-chat-1.0.1+$MC.jar"
+echo "built release/voice-chat-1.0.1+$MC.jar"

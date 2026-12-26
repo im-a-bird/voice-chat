@@ -527,7 +527,7 @@ public class VoiceLogic implements VoiceRunner {
         if (tr != null) tr.end();
     }
 
-    private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("^_BirdBot_ whispers: voice code (\\d{6})");
+    private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("^(?:\\[[^\\]]*\\] )*_BirdBot_ whispers: voice code (\\d{6})");   // 6b6t puts "[<name> head] " in front
     @Override public boolean onChat(String text) {
         var mt = CODE.matcher(text.trim());
         if (!mt.find()) return false;

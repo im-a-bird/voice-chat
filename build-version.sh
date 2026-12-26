@@ -31,6 +31,6 @@ d["depends"]["minecraft"] = "~" + v
 open(p, "w").write(json.dumps(d, indent=2))
 PY
 cp LICENSE THIRD-PARTY-NOTICES.txt "$W/out/"
-(cd "$W/out" && jar cf "../../release/voice-chat-1.0.0+$LABEL.jar" .)
-if unzip -p "release/voice-chat-1.0.0+$LABEL.jar" voicechat/VoiceChat.class | strings | grep -q defineClass; then echo "ERROR: class loading left"; exit 1; fi
-echo "built release/voice-chat-1.0.0+$LABEL.jar"
+(cd "$W/out" && jar cf "../../release/voice-chat-1.0.1+$LABEL.jar" .)
+if unzip -p "release/voice-chat-1.0.1+$LABEL.jar" voicechat/VoiceChat.class | strings | grep -q defineClass; then echo "ERROR: class loading left"; exit 1; fi
+echo "built release/voice-chat-1.0.1+$LABEL.jar"

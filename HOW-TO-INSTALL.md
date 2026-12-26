@@ -7,13 +7,13 @@ It's client side only: no server plugin. It only works for players who have this
 - Minecraft **26.4, 26.3, 26.2, 26.1, 1.21.11 or 1.21.10** with **Fabric Loader**
 - **Meteor Client** for the same Minecraft version
 - Java 25 for 26.x, Java 21 for 1.21.x (Prism Launcher and the official launcher set this up for you)
-- Pick the jar that matches your version: `voice-chat-1.0.0+<version>.jar` (26.4 also works on 26.4.1, 26.1 on 26.1.x)
+- Pick the jar that matches your version: `voice-chat-1.0.1+<version>.jar` (26.4 also works on 26.4.1, 26.1 on 26.1.x)
 - A microphone
 
 ## Install
 1. **Turn off Simple Voice Chat** if you have it (rename its jar to end in `.disabled`, or remove it). Both use the V key.
 2. Close Minecraft.
-3. Put the `voice-chat-1.0.0+<your version>.jar` in your `mods` folder, next to Meteor.
+3. Put the `voice-chat-1.0.1+<your version>.jar` in your `mods` folder, next to Meteor.
 4. Start Minecraft. If your computer asks whether Minecraft (or your launcher) can use the microphone, click **Allow**.
 5. Join **6b6t.org**. The mod turns on by itself.
 6. The first time, `_BirdBot_` whispers you a code. The mod catches it and sends it back for you (you won't see it).

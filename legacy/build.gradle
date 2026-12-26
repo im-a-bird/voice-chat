@@ -3,7 +3,7 @@
 plugins { id "fabric-loom" version "1.19.7" }
 
 def mc = project.property("mc")
-version = "1.0.0+" + mc
+version = "1.0.1+" + mc
 base { archivesName = "voice-chat" }
 
 repositories { mavenCentral() }
