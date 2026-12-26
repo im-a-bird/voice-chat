@@ -16,8 +16,11 @@ It's client side only: no server plugin. It only works for players who have this
 3. Put the `voice-chat-1.0.1+<your version>.jar` in your `mods` folder, next to Meteor.
 4. Start Minecraft. If your computer asks whether Minecraft (or your launcher) can use the microphone, click **Allow**.
 5. Join **6b6t.org**. The mod turns on by itself.
-6. The first time, `_BirdBot_` whispers you a code. The mod catches it and sends it back for you (you won't see it).
-   This proves you're really you, so nobody can talk under your name. It only happens once.
+6. The first time, the mod proves your name automatically, so nobody can talk under your name:
+   - **Normal (bought) accounts:** it asks Mojang to confirm you're signed in, the same check every online server does.
+     Your login token only goes to Mojang, never to the voice relay.
+   - **Cracked accounts:** \_BirdBot\_ whispers you a code and the mod sends it back for you (you won't see it). BirdBot has to be online.
+   It only happens once.
 
 Check the jar's sha256 matches SHA256SUMS.txt on the GitHub release before you install it.
 
@@ -73,7 +76,7 @@ Don't want this? Then don't install the mod. Remove the jar any time and nothing
 - **"only works on 6b6t.org"**: you're on another server. It's 6b6t only.
 - **Nobody hears you**: press V and check the mic bar moves when you talk, and that you're holding B (or using Auto).
   On a Mac: System Settings > Privacy & Security > Microphone, and allow your launcher.
-- **Stuck on "waiting for BirdBot's code whisper"**: BirdBot has to be online on 6b6t. Try again later.
+- **Stuck on "waiting for BirdBot's code whisper"**: this is the cracked-account path, and BirdBot has to be online on 6b6t. Try again later.
 - Still stuck: send \_abird\_ your `logs/latest.log`.
 
 Made by \_abird\_. MIT license. Includes Concentus (Opus audio, BSD license).

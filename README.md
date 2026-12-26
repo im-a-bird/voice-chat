@@ -16,7 +16,7 @@ voice goes through a small relay run by \_abird\_. Made by **\_abird\_**.
 - `Compat.java` + `patches/`: the few calls that differ between Minecraft versions.
 
 ## What the mod sends
-- Your Minecraft name, the server (it only connects on 6b6t.org), a saved token that proves your name, your group name if you join one,
+- Your Minecraft name, the server (it only connects on 6b6t.org), a saved token that proves your name (got once, from a Mojang sign-in check or, for cracked accounts, a code \_BirdBot\_ whispers), your group name if you join one,
   and every 0.5 s the **names** of players you have loaded within 96 blocks. **No coordinates.**
 - Your voice (Opus, 20 ms packets) while you talk.
 - Block lists, reports and appeals when you use them.

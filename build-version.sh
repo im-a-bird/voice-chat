@@ -5,7 +5,9 @@ set -e
 cd "$(dirname "$0")"
 LABEL="$1"; MCJAR="$2"; METEOR="$3"; FAPI="$4"
 BASE=$(tr ':' '\n' < classpath.txt | grep -v -e "minecraft-26.3-client.jar" -e "meteor-client-" -e "fabric-api-" -e "VolytraFly" | paste -sd: -)
-CP="$MCJAR:$METEOR:$FAPI:$BASE"
+AUTH=""                                       # this version's Mojang authlib (for the sign-in proof), ahead of the older one in BASE
+for d in "deps/$LABEL" "deps/$LABEL.1"; do [ -f "$d/authlib.jar" ] && AUTH="$d/authlib.jar:" && break; done
+CP="$AUTH$MCJAR:$METEOR:$FAPI:$BASE"
 W="build-$LABEL"
 rm -rf "$W" && mkdir -p "$W/src" "$W/out" release
 cp -r src/main/java/. "$W/src/"

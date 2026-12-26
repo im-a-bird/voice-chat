@@ -2,7 +2,7 @@
 # Builds the Voice Chat mod. By _abird_.
 set -e
 cd "$(dirname "$0")"
-CP=$(cat classpath.txt)
+CP="deps/26.3/authlib.jar:$(cat classpath.txt)"   # authlib 10 (26.3): has SessionService for the Mojang sign-in proof
 rm -rf out dist && mkdir out dist
 javac -encoding UTF-8 --release 25 -nowarn -d out -cp "$CP" $(find src/main/java -name '*.java')
 cp -r src/main/resources/* out/

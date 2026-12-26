@@ -234,6 +234,13 @@ public class VoiceLogic implements VoiceRunner {
                     var mw = java.util.regex.Pattern.compile("\"what\"\\s*:\\s*\"([^\"]*)\"").matcher(t);
                     if (mw.find()) mc.execute(() -> m.info("Done: " + mw.group(1)));
                 }
+                else if (MOJANG.matcher(t).find()) {
+                    var mn = MOJANG.matcher(t); mn.find();
+                    String nonce = mn.group(1);
+                    verifyState = "checking your Minecraft account with Mojang";
+                    Thread th = new Thread(() -> sendText(mojangProof(nonce) ? "{\"t\":\"mojang-done\"}" : "{\"t\":\"mojang-fail\"}"), "voice-chat sign-in");
+                    th.setDaemon(true); th.start();
+                }
                 else if (t.contains("\"verify-needed\"")) { verifyState = "waiting for BirdBot's code whisper"; System.out.println("[voice-chat] relay wants a code from BirdBot to prove your name"); }
                 else if (t.contains("\"verified\"")) {
                     verifyState = null; banned = false;
@@ -525,6 +532,25 @@ public class VoiceLogic implements VoiceRunner {
             tr.render(mark, pos.x - tr.getWidth(mark, true) / 2, pos.y, c, true);
         }
         if (tr != null) tr.end();
+    }
+
+    // Proves the name with Mojang, like joining a normal server: the game tells Mojang "I'm joining <id>", the relay then asks
+    // Mojang whether this name did. The login token only goes to Mojang. The id is built here from a fixed label, so the relay
+    // can't pick a real server's id. Cracked accounts fail this and get BirdBot's code instead.
+    private static final java.util.regex.Pattern MOJANG = java.util.regex.Pattern.compile("\"t\"\\s*:\\s*\"mojang\"\\s*,\\s*\"nonce\"\\s*:\\s*\"([0-9a-f]{32})\"");
+    private boolean mojangProof(String nonce) {
+        try {
+            var user = mc.getUser();
+            byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(("6b6t-voice-chat|" + nonce).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder id = new StringBuilder();
+            for (byte b : h) id.append(String.format("%02x", b));
+            mc.services().sessionService().joinServer(user.getProfileId(), user.getAccessToken(), id.toString());
+            System.out.println("[voice-chat] proved the name with Mojang");
+            return true;
+        } catch (Throwable e) {
+            System.out.println("[voice-chat] no Mojang sign-in (" + e.getClass().getSimpleName() + "), BirdBot will whisper a code");
+            return false;
+        }
     }
 
     private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("^(?:\\[[^\\]]*\\] )*_BirdBot_ whispers: voice code (\\d{6})");   // 6b6t puts "[<name> head] " in front
